@@ -150,8 +150,23 @@ board_fixup_iface_name() {
 		;;
 	easepi,r1|easepi,r1-lite|\
 	linkease,easepi-r1|\
-	venustech,u1000-v100n|\
 	hinlink,opc-h68k)
+		device="$(get_iface_device eth1)"
+		if [[ "$device" = "fe010000.ethernet" ]]; then
+			rename_iface eth0 wan
+			rename_iface eth1 eth0
+			rename_iface wan eth1
+		fi
+		device="$(get_iface_device eth3)"
+		if [[ "$device" = "0001:*1:00.0" ]]; then
+			rename_iface eth2 lan3
+			rename_iface eth3 eth2
+			rename_iface lan3 eth3
+		fi
+		;;
+	venustech,u1000-v100n)
+		# Final U1000 order: eth0=fe010000 (WAN), eth1=fe2a0000,
+		# eth2=0001:11:00.0, eth3=0000:01:00.0, eth4=0002:21:00.0.
 		device="$(get_iface_device eth1)"
 		if [[ "$device" = "fe010000.ethernet" ]]; then
 			rename_iface eth0 wan
@@ -243,7 +258,6 @@ board_set_iface_smp_affinity() {
 		;;
 	easepi,r1|easepi,r1-lite|\
 	linkease,easepi-r1|\
-	venustech,u1000-v100n|\
 	roceos,k40pro|\
 	roceos,k50s|\
 	lyt,t68m|\
@@ -254,6 +268,23 @@ board_set_iface_smp_affinity() {
 		if ethtool -i eth2 | grep -Fq 'driver: r8169'; then
 			set_iface_cpumask 2 "eth2"
 			set_iface_cpumask 1 "eth3"
+		else
+			set_iface_cpumask 2 "eth2" "eth2-0" && \
+			set_iface_cpumask 2 "eth2" "eth2-16" && \
+			set_iface_cpumask 4 "eth2" "eth2-18"
+			set_iface_cpumask 1 "eth3" "eth3-0" && \
+			set_iface_cpumask 1 "eth3" "eth3-18" && \
+			set_iface_cpumask 8 "eth3" "eth3-16"
+		fi
+		;;
+	venustech,u1000-v100n)
+		set_iface_cpumask 3 "eth0" "" c
+		set_iface_cpumask 3 "eth1" "" c
+		if ethtool -i eth2 | grep -Fq 'driver: r8169'; then
+			set_iface_cpumask 2 "eth2"
+			set_iface_cpumask 1 "eth3"
+			# U1000 has a third RTL8168H on pcie3x2 (eth4).
+			set_iface_cpumask 4 "eth4"
 		else
 			set_iface_cpumask 2 "eth2" "eth2-0" && \
 			set_iface_cpumask 2 "eth2" "eth2-16" && \

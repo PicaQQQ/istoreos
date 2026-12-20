@@ -11,7 +11,7 @@
 / {
 	compatible = "venustech,u1000-v100n", "rockchip,rk3568";
 	model = "Venustech U1000-V100N";
-	eth_order = "fe010000.ethernet,fe2a0000.ethernet,0001:*1:00.0,0000:01:00.0";
+	eth_order = "fe010000.ethernet,fe2a0000.ethernet,0001:*1:00.0,0000:01:00.0,0002:21:00.0";
 
 	/*
 	 * The original Themis U-Boot enables the PCIe 3.3 V rail on
@@ -31,6 +31,7 @@
 	aliases {
 		ethernet2 = &pcie_eth2;
 		ethernet3 = &pcie_eth3;
+		ethernet4 = &pcie_eth4;
 	};
 
 	chosen {
@@ -98,6 +99,13 @@
 	vqmmc-supply = <&vccio_sd>;
 };
 
+/*
+ * All three Realtek ports on U1000 are RTL8168H/8111H gigabit NICs
+ * (PCI ID 10ec:8168), not the RTL8125B used on EasePi R1.  Keep the
+ * endpoint nodes for stable ethernet numbering, but do not copy the
+ * EasePi RTL8125 LED properties.
+ */
+
 /* PCIe2x1: RTL8168H at 0000:01:00.0 */
 &pcie2x1 {
 	reset-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_HIGH>;
@@ -115,6 +123,17 @@
 /* PCIe3x2 (bifurcated): RTL8168H at 0002:21:00.0 */
 &pcie3x2 {
 	vpcie3v3-supply = <&vcc3v3_pcie>;
+
+	pcie@20 {
+		reg = <0x00200000 0 0 0 0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+
+		pcie_eth4: pcie-eth@20,0 {
+			compatible = "pci10ec,8168";
+			reg = <0x000000 0 0 0 0>;
+		};
+	};
 };
 
 &pcie2x1 {
@@ -124,11 +143,8 @@
 		#size-cells = <2>;
 
 		pcie_eth3: pcie-eth@00,0 {
-			compatible = "pci10ec,8125";
+			compatible = "pci10ec,8168";
 			reg = <0x000000 0 0 0 0>;
-
-			realtek,led-data = <0 0 0x200 0x02B>;
-			realtek,led-feature = /bits/ 8 <0xC0>;
 		};
 	};
 };
@@ -140,11 +156,8 @@
 		#size-cells = <2>;
 
 		pcie_eth2: pcie-eth@10,0 {
-			compatible = "pci10ec,8125";
+			compatible = "pci10ec,8168";
 			reg = <0x000000 0 0 0 0>;
-
-			realtek,led-data = <0 0 0x200 0x02B>;
-			realtek,led-feature = /bits/ 8 <0xC0>;
 		};
 	};
 };
