@@ -75,10 +75,14 @@ jobs:
           CONFIG_TARGET_rockchip_armv8_DEVICE_venustech_u1000-v100n=y
           CONFIG_TARGET_KERNEL_PARTSIZE=64
           CONFIG_TARGET_ROOTFS_PARTSIZE=256
+          CONFIG_TARGET_ROOTFS_SQUASHFS=y
+          # CONFIG_TARGET_ROOTFS_EXT4FS is not set
           CONFIG_VERSION_FILENAMES=y
           CONFIG_VERSION_CODE_FILENAMES=y
           EOF
           make defconfig
+          grep -q '^CONFIG_TARGET_ROOTFS_SQUASHFS=y' .config || { echo 'squashfs rootfs not selected'; exit 1; }
+          if grep -q '^CONFIG_TARGET_ROOTFS_EXT4FS=y' .config; then echo 'ext4 rootfs still selected'; exit 1; fi
 
       - name: Enable LuCI and OTA packages
         run: |
