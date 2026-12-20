@@ -82,9 +82,9 @@ jobs:
       - name: Enable LuCI and OTA packages
         run: |
           set -e
-          pkgs="luci luci-app-ota luci-app-quickstart luci-app-package-manager
+          pkgs="luci luci-app-ota luci-app-package-manager
             luci-app-firewall luci-app-ttyd luci-theme-argon luci-app-store
-            luci-i18n-base-zh-cn luci-i18n-ota-zh-cn luci-i18n-quickstart-zh-cn
+            luci-i18n-base-zh-cn luci-i18n-ota-zh-cn
             luci-i18n-package-manager-zh-cn luci-i18n-firewall-zh-cn
             luci-i18n-argon-zh-cn"
           for p in $pkgs; do
@@ -98,10 +98,16 @@ jobs:
           done
           make defconfig
           echo '--- selected ---'
+          missing=0
           for p in $pkgs; do
-            grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "missing CONFIG_PACKAGE_${p}=y"; exit 1; }
-            echo "ok $p"
+            if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
+              echo "ok $p"
+            else
+              echo "missing CONFIG_PACKAGE_${p}=y"
+              missing=1
+            fi
           done
+          [ "$missing" = "0" ] || exit 1
 
       - name: Build firmware
         run: |
