@@ -97,6 +97,15 @@ $(call Device/Legacy/rk3568,$(1))
 endef
 TARGET_DEVICES += easepi_r1-lite
 
+define Device/venustech_u1000-v100n
+$(call Device/Legacy/rk3568,$(1))
+  DEVICE_VENDOR := Venustech
+  DEVICE_MODEL := U1000-V100N
+  DEVICE_DTS := rk3568/rk3568-u1000-v100n
+  DEVICE_PACKAGES += kmod-r8169
+endef
+TARGET_DEVICES += venustech_u1000-v100n
+
 define Device/easepi_ars4
 $(call Device/Legacy/rk3568,$(1))
   DEVICE_VENDOR := EasePi

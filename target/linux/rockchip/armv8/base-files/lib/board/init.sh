@@ -150,6 +150,7 @@ board_fixup_iface_name() {
 		;;
 	easepi,r1|easepi,r1-lite|\
 	linkease,easepi-r1|\
+	venustech,u1000-v100n|\
 	hinlink,opc-h68k)
 		device="$(get_iface_device eth1)"
 		if [[ "$device" = "fe010000.ethernet" ]]; then
@@ -242,6 +243,7 @@ board_set_iface_smp_affinity() {
 		;;
 	easepi,r1|easepi,r1-lite|\
 	linkease,easepi-r1|\
+	venustech,u1000-v100n|\
 	roceos,k40pro|\
 	roceos,k50s|\
 	lyt,t68m|\

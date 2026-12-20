@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/dts-v1/;
+
+#include <rockchip/rk3568-easepi-r1.dts>
+#include "rk3568-ip.dtsi"
+#include "rk3568-ip-rk809.dtsi"
+
+#include "rk3568-ramoops.dtsi"
+
+/ {
+	compatible = "venustech,u1000-v100n", "rockchip,rk3568";
+	model = "Venustech U1000-V100N";
+	eth_order = "fe010000.ethernet,fe2a0000.ethernet,0001:*1:00.0,0000:01:00.0";
+
+	/*
+	 * The original Themis U-Boot enables the PCIe 3.3 V rail on
+	 * GPIO0_D4.  On this board all three PCIe slots share this rail.
+	 */
+	vcc3v3_pcie: regulator-vcc3v3-pcie {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_pcie";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-active-high;
+		gpio = <&gpio0 RK_PD4 GPIO_ACTIVE_HIGH>;
+		startup-delay-us = <50000>;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	aliases {
+		ethernet2 = &pcie_eth2;
+		ethernet3 = &pcie_eth3;
+	};
+
+	chosen {
+		default-firewall = "dual";
+		power-key-factory-reset;
+		power-key-dbclick;
+	};
+};
+
+/*
+ * U1000 GMAC0 (fe2a0000) has a YT8531S PHY at address 0.  The PHY needs
+ * the 125 MHz reference clock from the MAC and delays are added by the MAC.
+ */
+&gmac0 {
+	phy-handle = <&u1000_phy0>;
+	phy-mode = "rgmii";
+	tx_delay = <0x37>;
+	rx_delay = <0x3a>;
+	clock_in_out = "output";
+	snps,reset-gpio = <&gpio3 RK_PB7 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+	snps,reset-delays-us = <0 20000 100000>;
+};
+
+/* U1000 GMAC1 (fe010000): YT8531S at address 0. */
+&gmac1 {
+	phy-handle = <&u1000_phy1>;
+	phy-mode = "rgmii";
+	tx_delay = <0x44>;
+	rx_delay = <0x32>;
+	clock_in_out = "output";
+	snps,reset-gpio = <&gpio3 RK_PB0 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+	snps,reset-delays-us = <0 20000 100000>;
+};
+
+&mdio0 {
+	/delete-node/ ethernet-phy@1;
+
+	u1000_phy0: ethernet-phy@0 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0x0>;
+	};
+};
+
+&mdio1 {
+	/delete-node/ ethernet-phy@1;
+
+	u1000_phy1: ethernet-phy@0 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0x0>;
+	};
+};
+
+/* U1000 has a microSD slot wired to SDMMC0, using the PMIC SD regulators. */
+&sdmmc0 {
+	status = "okay";
+	bus-width = <4>;
+	cap-sd-highspeed;
+	cap-mmc-highspeed;
+	sd-uhs-sdr104;
+	disable-wp;
+	broken-cd;
+	vmmc-supply = <&vcc3v3_sd>;
+	vqmmc-supply = <&vccio_sd>;
+};
+
+/* PCIe2x1: RTL8168H at 0000:01:00.0 */
+&pcie2x1 {
+	reset-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_HIGH>;
+	vpcie3v3-supply = <&vcc3v3_pcie>;
+	status = "okay";
+};
+
+/* PCIe3x1: RTL8168H at 0001:11:00.0 */
+&pcie3x1 {
+	reset-gpios = <&gpio3 RK_PA1 GPIO_ACTIVE_HIGH>;
+	vpcie3v3-supply = <&vcc3v3_pcie>;
+	status = "okay";
+};
+
+/* PCIe3x2 (bifurcated): RTL8168H at 0002:21:00.0 */
+&pcie3x2 {
+	vpcie3v3-supply = <&vcc3v3_pcie>;
+};
+
+&pcie2x1 {
+	pcie@00 {
+		reg = <0x00000000 0 0 0 0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+
+		pcie_eth3: pcie-eth@00,0 {
+			compatible = "pci10ec,8125";
+			reg = <0x000000 0 0 0 0>;
+
+			realtek,led-data = <0 0 0x200 0x02B>;
+			realtek,led-feature = /bits/ 8 <0xC0>;
+		};
+	};
+};
+
+&pcie3x1 {
+	pcie@10 {
+		reg = <0x00100000 0 0 0 0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+
+		pcie_eth2: pcie-eth@10,0 {
+			compatible = "pci10ec,8125";
+			reg = <0x000000 0 0 0 0>;
+
+			realtek,led-data = <0 0 0x200 0x02B>;
+			realtek,led-feature = /bits/ 8 <0xC0>;
+		};
+	};
+};
+
+&rk809 {
+	long-press-off-time-sec = <10>;
+};
