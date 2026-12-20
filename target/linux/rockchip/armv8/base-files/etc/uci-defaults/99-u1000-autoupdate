@@ -1,0 +1,16 @@
+#!/bin/sh
+. /lib/functions.sh
+
+[ "$(board_name)" = "venustech,u1000-v100n" ] || exit 0
+
+CRONTAB=/etc/crontabs/root
+[ -d /etc/crontabs ] || mkdir -p /etc/crontabs
+if [ ! -f "$CRONTAB" ]; then
+	echo '# see https://man7.org/linux/man-pages/man5/crontab.5.html' > "$CRONTAB"
+fi
+if ! grep -qs 'u1000-autoupdate' "$CRONTAB"; then
+	echo '17 */6 * * * /usr/bin/u1000-autoupdate >/dev/null 2>&1' >> "$CRONTAB"
+fi
+/etc/init.d/cron restart >/dev/null 2>&1
+
+exit 0

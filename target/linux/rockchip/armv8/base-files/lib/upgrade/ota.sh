@@ -29,6 +29,9 @@ export_ota_url() {
 	easepi,r1-lite)
 		export -n OTA_URL_BASE="https://fw0.koolcenter.com/iStoreOS/easepi-r1-lite"
 		;;
+	venustech,u1000-v100n)
+		export -n OTA_URL_BASE="https://github.com/PicaQQQ/istoreos/releases/latest/download"
+		;;
 	lunzn,fastrhino-r66s|\
 	lunzn,fastrhino-r68s)
 		export -n OTA_URL_BASE="https://fw0.koolcenter.com/iStoreOS/r6xs"

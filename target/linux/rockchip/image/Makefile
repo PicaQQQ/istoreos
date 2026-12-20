@@ -67,6 +67,11 @@ define Build/boot-script-legacy
 	mkimage -A arm -O linux -T script -C none -a 0 -e 0 -d legacy/$(if $(1),$(1),default).bootscript $@.boot/boot.scr
 endef
 
+define Build/boot-u1000-cfg
+	# The U1000 SPI NOR U-Boot is configured by this file on the boot partition
+	$(CP) ./u1000-v100n.rk_boot.cfg $@.boot/rk_boot.cfg
+endef
+
 ### Devices ###
 define Device/Default
   PROFILES := Default

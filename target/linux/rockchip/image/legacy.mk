@@ -103,6 +103,8 @@ $(call Device/Legacy/rk3568,$(1))
   DEVICE_MODEL := U1000-V100N
   DEVICE_DTS := rk3568/rk3568-u1000-v100n
   DEVICE_PACKAGES += kmod-r8169
+  SUPPORTED_DEVICES += easepi,r1
+  IMAGE/sysupgrade.img.gz = boot-common-legacy | boot-script-legacy $$(BOOT_SCRIPT) | boot-u1000-cfg | pine64-img | gzip | append-metadata
 endef
 TARGET_DEVICES += venustech_u1000-v100n
 
