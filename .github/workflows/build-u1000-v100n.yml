@@ -1,0 +1,158 @@
+name: Build U1000-V100N iStoreOS
+
+on:
+  push:
+    branches:
+      - u1000-v100n
+    tags:
+      - 'u1000-*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish a GitHub release for this build'
+        type: boolean
+        default: false
+      revision:
+        description: 'Revision override (default: UTC yyyymmddhh)'
+        type: string
+        default: ''
+
+concurrency:
+  group: u1000-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 355
+    env:
+      PROFILE: venustech_u1000-v100n
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          sudo apt-get clean
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libncurses5-dev libssl-dev libelf-dev \
+            python3 python3-distutils python3-setuptools rsync unzip \
+            zlib1g-dev file wget
+
+      - name: Set revision
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.revision }}" ]; then
+            rev="${{ inputs.revision }}"
+          else
+            rev="$(date -u +%Y%m%d%H)"
+          fi
+          echo "$rev" > version
+          echo "REV=$rev" >> "$GITHUB_ENV"
+          echo "Building revision $rev"
+
+      - name: Update and install feeds
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Configure target
+        run: |
+          cat > .config <<'EOF'
+          CONFIG_TARGET_rockchip=y
+          CONFIG_TARGET_rockchip_armv8=y
+          CONFIG_TARGET_rockchip_armv8_DEVICE_venustech_u1000-v100n=y
+          CONFIG_TARGET_KERNEL_PARTSIZE=64
+          CONFIG_TARGET_ROOTFS_PARTSIZE=256
+          CONFIG_VERSION_FILENAMES=y
+          CONFIG_VERSION_CODE_FILENAMES=y
+          EOF
+          make defconfig
+
+      - name: Enable LuCI and OTA packages
+        run: |
+          set -e
+          pkgs="luci luci-app-ota luci-app-quickstart luci-app-package-manager
+            luci-app-firewall luci-app-ttyd luci-theme-argon luci-app-store
+            luci-i18n-base-zh-cn luci-i18n-ota-zh-cn luci-i18n-quickstart-zh-cn
+            luci-i18n-package-manager-zh-cn luci-i18n-firewall-zh-cn
+            luci-i18n-argon-zh-cn"
+          for p in $pkgs; do
+            if grep -q "^# CONFIG_PACKAGE_${p} is not set" .config; then
+              sed -i "s/^# CONFIG_PACKAGE_${p} is not set/CONFIG_PACKAGE_${p}=y/" .config
+            elif grep -q "^CONFIG_PACKAGE_${p}=" .config; then
+              sed -i "s/^CONFIG_PACKAGE_${p}=.*/CONFIG_PACKAGE_${p}=y/" .config
+            else
+              echo "CONFIG_PACKAGE_${p}=y" >> .config
+            fi
+          done
+          make defconfig
+          echo '--- selected ---'
+          for p in $pkgs; do
+            grep -q "^CONFIG_PACKAGE_${p}=y" .config || { echo "missing CONFIG_PACKAGE_${p}=y"; exit 1; }
+            echo "ok $p"
+          done
+
+      - name: Build firmware
+        run: |
+          set -o pipefail
+          make image -j"$(nproc)" V=s > build.log 2>&1 || {
+            echo '--- build failed; tail of build.log ---'
+            tail -n 250 build.log
+            exit 1
+          }
+          echo '--- image files ---'
+          find bin/targets/rockchip/armv8 -maxdepth 1 -type f -printf '%f\n' | sort
+
+      - name: Collect image and OTA metadata
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          img="$(find bin/targets/rockchip/armv8 -maxdepth 1 -type f -name '*.img.gz' ! -name '*initramfs*' | sort | head -n1)"
+          if [ -z "$img" ]; then echo 'No .img.gz found'; exit 1; fi
+          name="$(basename "$img")"
+          cp "$img" "dist/$name"
+          sha="$(sha256sum "$img" | cut -d' ' -f1)"
+          md5="$(md5sum "$img" | cut -d' ' -f1)"
+          release_version="25.12.6-$REV"
+          printf '[%s](%s)\nSHA256: %s\nMD5: %s\n\nU1000-V100N iStoreOS build, revision %s\n' \
+            "$name" "$name" "$sha" "$md5" "$REV" > dist/version.latest.v2
+          printf '%s\n' "$release_version" > dist/version.index.v2
+          cp build.log dist/build.log
+          echo "RELEASE_VERSION=$release_version" >> "$GITHUB_ENV"
+          echo "IMAGE_NAME=$name" >> "$GITHUB_ENV"
+          cat dist/version.latest.v2
+
+      - name: Publish GitHub release
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "u1000-$REV" \
+            "dist/${IMAGE_NAME}" \
+            dist/version.latest.v2 \
+            dist/version.index.v2 \
+            --title "U1000-V100N iStoreOS $RELEASE_VERSION" \
+            --notes "iStoreOS 25.12.6 build for Venustech U1000-V100N (revision $REV)."
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: u1000-v100n-${{ env.REV || github.run_id }}
+          path: |
+            dist/*
+            build.log
+          if-no-files-found: ignore
+          retention-days: 14
