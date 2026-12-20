@@ -113,7 +113,7 @@ jobs:
       - name: Build firmware
         run: |
           set -o pipefail
-          make image -j"$(nproc)" V=s > build.log 2>&1 || {
+          make -j"$(nproc)" V=s > build.log 2>&1 || {
             echo '--- build failed; tail of build.log ---'
             tail -n 250 build.log
             exit 1
